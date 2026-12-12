@@ -167,7 +167,7 @@ export function NavbarMobile() {
         icon={<ChefHat size={26} color="#18181b" />}
         scroll={false}
       >
-        <AsideShoppingCart />
+        <AsideShoppingCart onCompleted={() => setCartOpen(false)} />
       </Sheet>
     </View>
   );

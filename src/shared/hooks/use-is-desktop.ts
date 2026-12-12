@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useWindowDimensions } from "react-native";
 
 export const DESKTOP_BREAKPOINT = 1024;
+const subscribe = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
 
 /**
  * Retorna `null` no servidor e no primeiro render do cliente,
@@ -9,11 +12,7 @@ export const DESKTOP_BREAKPOINT = 1024;
  */
 export function useIsDesktop(): boolean | null {
   const { width } = useWindowDimensions();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
 
   if (!mounted) return null;
   return width >= DESKTOP_BREAKPOINT;

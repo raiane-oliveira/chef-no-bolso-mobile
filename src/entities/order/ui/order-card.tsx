@@ -124,7 +124,7 @@ export function OrderCard({
                       weight="medium"
                       className="text-sm text-foreground"
                     >
-                      {item.name}
+                      {item.name || item.product?.name || "Produto removido"}
                     </AppText>
                     <AppText className="text-xs text-muted-foreground">
                       {`${item.quantity}x ${priceFormatter.format(item.price)}${

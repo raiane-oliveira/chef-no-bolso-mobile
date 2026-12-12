@@ -1,6 +1,6 @@
 import { cn } from "@/shared/lib/utils";
 import { Minus, Plus } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, TextInput, View, type ViewProps } from "react-native";
 
 interface InputUpdateOrderCartAmountProps extends ViewProps {
@@ -20,11 +20,7 @@ export function InputUpdateOrderCartAmount({
   className,
   ...props
 }: InputUpdateOrderCartAmountProps) {
-  const [text, setText] = useState(String(amount));
-
-  useEffect(() => {
-    setText(String(amount));
-  }, [amount]);
+  const [text, setText] = useState<string | null>(null);
 
   function handleChangeText(value: string) {
     const digits = value.replace(/\D/g, "");
@@ -37,7 +33,7 @@ export function InputUpdateOrderCartAmount({
   }
 
   const iconSize = compact ? 12 : 14;
-  const decreaseDisabled = amount < MIN_AMOUNT;
+  const decreaseDisabled = amount <= MIN_AMOUNT;
 
   return (
     <View
@@ -52,7 +48,7 @@ export function InputUpdateOrderCartAmount({
         accessibilityRole="button"
         accessibilityLabel="Diminuir quantidade"
         disabled={decreaseDisabled}
-        onPress={() => setAmount(amount - 1)}
+        onPress={() => { setText(null); setAmount(Math.max(MIN_AMOUNT, amount - 1)); }}
         className={cn(
           "px-3 py-2",
           compact && "px-2",
@@ -64,9 +60,9 @@ export function InputUpdateOrderCartAmount({
 
       <TextInput
         accessibilityLabel="Quantidade de produtos"
-        value={text}
+        value={text ?? String(amount)}
         onChangeText={handleChangeText}
-        onBlur={() => setText(String(amount))}
+        onBlur={() => setText(null)}
         keyboardType="number-pad"
         maxLength={5}
         selectTextOnFocus
@@ -79,7 +75,7 @@ export function InputUpdateOrderCartAmount({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Aumentar quantidade"
-        onPress={() => setAmount(Math.min(amount + 1, MAX_AMOUNT))}
+        onPress={() => { setText(null); setAmount(Math.min(amount + 1, MAX_AMOUNT)); }}
         className={cn("px-3 py-2", compact && "px-2")}
       >
         <Plus size={iconSize} color="#18181b" />

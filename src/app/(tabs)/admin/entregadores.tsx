@@ -104,6 +104,10 @@ function DeliverersContent() {
       Alert.alert("Campos obrigatórios", "Preencha nome, email e telefone.");
       return;
     }
+    if (form.password.length < 6) {
+      Alert.alert("Senha inválida", "Informe uma senha com pelo menos 6 caracteres.");
+      return;
+    }
     createMutation.mutate(form);
   }
 

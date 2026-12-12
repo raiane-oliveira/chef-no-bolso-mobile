@@ -1,7 +1,7 @@
 import { API_URL } from "@/shared/config/env";
 import type { ChildrenProps, Role } from "@/shared/lib/shared-types";
-import * as SecureStore from "expo-secure-store";
-import { createContext, useContext, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { storage } from "../lib/storage";
 
 export interface UserSession {
@@ -24,30 +24,33 @@ const AuthenticationContext = createContext<AuthenticationContextProps | null>(
 );
 
 export function AuthenticationContextProvider({ children }: ChildrenProps) {
+  const queryClient = useQueryClient();
+  const sessionVersion = useRef(0);
   const [session, setSession] = useState<UserSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
+    const version = sessionVersion.current;
 
     async function restoreSession() {
       let stored: UserSession | null = null;
 
       try {
-        const raw = await SecureStore.getItemAsync(SESSION_KEY);
+        const raw = await storage.getItem(SESSION_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as UserSession;
-          if (!parsed.expiresAt || new Date(parsed.expiresAt) >= new Date()) {
+          if (parsed.accessToken && parsed.role && (!parsed.expiresAt || new Date(parsed.expiresAt) >= new Date())) {
             stored = parsed;
           } else {
-            await SecureStore.deleteItemAsync(SESSION_KEY);
+            await storage.removeItem(SESSION_KEY);
           }
         }
       } catch {
-        await SecureStore.deleteItemAsync(SESSION_KEY).catch(() => {});
+        await storage.removeItem(SESSION_KEY).catch(() => {});
       }
 
-      if (cancelled) return;
+      if (cancelled || version !== sessionVersion.current) return;
       setSession(stored);
       setIsLoading(false);
 
@@ -59,8 +62,10 @@ export function AuthenticationContextProvider({ children }: ChildrenProps) {
           headers: { Authorization: `Bearer ${stored.accessToken}` },
         });
 
-        if (res.status === 401 || res.status === 403) {
-          await SecureStore.deleteItemAsync(SESSION_KEY);
+        if (cancelled || version !== sessionVersion.current) return;
+        if (res.status === 401 || res.status === 403 || res.status === 404) {
+          await storage.removeItem(SESSION_KEY);
+          queryClient.clear();
           if (!cancelled) setSession(null);
         }
       } catch {
@@ -72,15 +77,21 @@ export function AuthenticationContextProvider({ children }: ChildrenProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [queryClient]);
 
   async function handleLogin(loginSession: UserSession) {
+    sessionVersion.current += 1;
     await storage.setItem(SESSION_KEY, JSON.stringify(loginSession));
+    await queryClient.cancelQueries();
+    queryClient.clear();
     setSession(loginSession);
   }
 
   async function handleLogout() {
-    await SecureStore.deleteItemAsync(SESSION_KEY);
+    sessionVersion.current += 1;
+    await storage.removeItem(SESSION_KEY);
+    await queryClient.cancelQueries();
+    queryClient.clear();
     setSession(null);
   }
 

@@ -1,13 +1,19 @@
 import { useAuthContext } from "@/features/auth/model/authentication-context";
 import { SignUpCard } from "@/features/auth/ui/sign-up-card";
 import { Screen } from "@/shared/ui/screen";
-import { Redirect } from "expo-router";
+import { useRouter } from "expo-router";
+import { useEffect } from "react";
 import { Text } from "react-native";
 
 export default function RegisterScreen() {
   const { session } = useAuthContext();
+  const router = useRouter();
 
-  if (session) return <Redirect href="/" />;
+  useEffect(() => {
+    if (session) router.replace("/");
+  }, [session, router]);
+
+  if (session) return null;
 
   return (
     <Screen safeTop={false} className="items-center">

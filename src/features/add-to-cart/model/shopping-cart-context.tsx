@@ -20,7 +20,7 @@ interface DeliveryOption {
   price: number;
 }
 
-interface ShoppingCartContext {
+interface ShoppingCartContextValue {
   orders: Order[];
   delivery?: DeliveryOption;
   totalItemsInCart: number;
@@ -38,7 +38,7 @@ type ShoppingCartState = {
 
 const STORAGE_KEY = "@chef-no-bolso:shopping-cart-state-1.0.0";
 
-const ShoppingCartContext = createContext<ShoppingCartContext | null>(null);
+const ShoppingCartContext = createContext<ShoppingCartContextValue | null>(null);
 
 export function ShoppingCartContextProvider({ children }: ChildrenProps) {
   const [shoppingCart, setShoppingCart] = useState<ShoppingCartState>({

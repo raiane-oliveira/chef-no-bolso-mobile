@@ -31,8 +31,8 @@ function DeliveriesContent() {
 
   const authHeaders = { Authorization: `Bearer ${session?.accessToken}` };
 
-  const { data: ongoingData, isLoading: isLoadingOngoing } = useQuery({
-    queryKey: ["ongoing-deliveries"],
+  const { data: ongoingData, isLoading: isLoadingOngoing, error: ongoingError, refetch: refetchOngoing } = useQuery({
+    queryKey: ["ongoing-deliveries", session?.accessToken],
     queryFn: async () => {
       const response = await fetch(`${API_URL}/deliveries/ongoing`, {
         headers: authHeaders,
@@ -41,10 +41,11 @@ function DeliveriesContent() {
       return response.json();
     },
     enabled: !!session,
+    refetchInterval: 15000,
   });
 
-  const { data: doneData, isLoading: isLoadingDone } = useQuery({
-    queryKey: ["done-deliveries"],
+  const { data: doneData, isLoading: isLoadingDone, error: doneError, refetch: refetchDone } = useQuery({
+    queryKey: ["done-deliveries", session?.accessToken],
     queryFn: async () => {
       const response = await fetch(`${API_URL}/deliveries/done`, {
         headers: authHeaders,
@@ -53,6 +54,7 @@ function DeliveriesContent() {
       return response.json();
     },
     enabled: !!session,
+    refetchInterval: 15000,
   });
 
   const finishMutation = useMutation({
@@ -67,12 +69,13 @@ function DeliveriesContent() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["ongoing-deliveries"] });
       queryClient.invalidateQueries({ queryKey: ["done-deliveries"] });
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
     onError: () => Alert.alert("Erro", "Não foi possível finalizar a entrega."),
   });
 
   const ongoingOrders: Order[] = ongoingData?.orders || [];
-  const doneOrders: Order[] = doneData?.orders || [];
+  const doneOrders = useMemo<Order[]>(() => doneData?.orders ?? [], [doneData]);
 
   const filteredDoneOrders = useMemo(
     () => filterByDateRange(doneOrders, startDate, endDate),
@@ -130,7 +133,10 @@ function DeliveriesContent() {
         />
       )}
 
-      {isLoading ? (
+      {(tab === "ongoing" ? ongoingError : doneError) ? (
+        <View className="gap-2"><AppText>Não foi possível carregar as entregas.</AppText>
+          <Button onPress={() => { void refetchOngoing(); void refetchDone(); }}>Tentar novamente</Button></View>
+      ) : isLoading ? (
         <AppText className="py-10 text-center text-foreground">
           Carregando pedidos...
         </AppText>

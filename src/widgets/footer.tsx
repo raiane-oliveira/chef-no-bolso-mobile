@@ -2,7 +2,7 @@ import { AppText } from "@/shared/ui/app-text";
 import { useState } from "react";
 import { Image, Linking, Pressable, View, type ViewProps } from "react-native";
 
-interface FooterProps extends ViewProps {}
+type FooterProps = ViewProps;
 
 interface Developer {
   username: string;

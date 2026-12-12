@@ -104,6 +104,7 @@ function ProductsContent() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+      queryClient.invalidateQueries({ queryKey: ["products"] });
       closeSheet();
     },
     onError: () => Alert.alert("Erro", "Não foi possível salvar o produto."),
@@ -117,12 +118,14 @@ function ProductsContent() {
       });
       if (!response.ok) throw new Error("Failed to delete product");
     },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["admin-products"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+    },
     onError: () => Alert.alert("Erro", "Não foi possível excluir o produto."),
   });
 
-  const products: Product[] = productsData?.products || [];
+  const products = useMemo<Product[]>(() => productsData?.products ?? [], [productsData]);
   const categories: Category[] = categoriesData?.categories || [];
 
   const filteredProducts = useMemo(() => {

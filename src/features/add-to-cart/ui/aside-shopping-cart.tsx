@@ -1,4 +1,9 @@
 import { priceFormatter } from "@/shared/lib/formatters";
+import { useAuthContext } from "@/features/auth/model/authentication-context";
+import { apiRequest } from "@/shared/api/client";
+import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
+import { Input } from "@/shared/ui/input";
 import { cn } from "@/shared/lib/utils";
 import { Sheet } from "@/shared/ui/sheet";
 import { Image } from "expo-image";
@@ -24,6 +29,7 @@ import { AddToCartModal } from "./add-to-cart-modal";
 
 export interface AsideShoppingCartProps extends ViewProps {
   className?: string;
+  onCompleted?: () => void;
 }
 
 interface DeliveryOptionConfig {
@@ -69,6 +75,7 @@ function Divider() {
 
 export function AsideShoppingCart({
   className,
+  onCompleted,
   ...props
 }: AsideShoppingCartProps) {
   const {
@@ -80,6 +87,12 @@ export function AsideShoppingCart({
     updateDeliveryOption,
   } = useShoppingCartContext();
 
+  const { session } = useAuthContext();
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [address, setAddress] = useState(delivery?.address ?? "");
   const [isDeliverySheetOpen, setIsDeliverySheetOpen] = useState(false);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
 
@@ -94,10 +107,45 @@ export function AsideShoppingCart({
     updateDeliveryOption({
       type,
       price: type === "entrega" ? DELIVERY_FEE : 0,
+      address: type === "entrega" ? address : undefined,
     });
     setIsDeliverySheetOpen(false);
   }
   const editingOrder = orders.find((o) => o.id === editingOrderId) ?? null;
+
+  async function handleCreateOrder() {
+    if (!session) { onCompleted?.(); router.push("/auth/login"); return; }
+    if (isSubmitting || isEmpty || !deliveryType || session.role === "ADMIN") return;
+    if (deliveryType === "entrega" && !address.trim()) {
+      setError("Informe o endereço de entrega.");
+      return;
+    }
+    setError("");
+    setIsSubmitting(true);
+    try {
+      await apiRequest("/orders", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${session.accessToken}` },
+        body: JSON.stringify({
+          items: orders.map(order => ({
+            product: order.id, name: order.name, quantity: order.amountInShoppingCart,
+            price: order.price, observation: order.observation,
+          })),
+          deliveryType, deliveryAddress: deliveryType === "entrega" ? address.trim() : undefined,
+          deliveryFee: taxDelivery, subtotal, total, discount: 0,
+        }),
+      });
+      clearCart();
+      void queryClient.invalidateQueries({ queryKey: ["orders"] });
+      void queryClient.invalidateQueries({ queryKey: ["ongoing-deliveries"] });
+      onCompleted?.();
+      router.push("/orders");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Não foi possível criar o pedido.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   return (
     <View
@@ -117,7 +165,7 @@ export function AsideShoppingCart({
             <selectedDelivery.icon size={24} color={MUTED_ICON_COLOR} />
             <View className="flex-1">
               <AppText weight="medium" className="text-[13px] text-foreground">
-                {selectedDelivery.selectedLabel}
+                {deliveryType === "entrega" ? address || "Informe o endereço abaixo" : selectedDelivery.selectedLabel}
               </AppText>
               <AppText weight="light" className="text-xs text-muted-foreground">
                 {selectedDelivery.selectedHint}
@@ -137,6 +185,15 @@ export function AsideShoppingCart({
 
       <Divider />
 
+      {deliveryType === "entrega" && (
+        <View className="gap-2 bg-card px-3 py-3">
+          <AppText>Endereço de entrega</AppText>
+          <Input value={address} onChangeText={(value) => {
+            setAddress(value);
+            updateDeliveryOption({ type: "entrega", price: DELIVERY_FEE, address: value });
+          }} placeholder="Rua, número, bairro e cidade" />
+        </View>
+      )}
       <ScrollView className="flex-1 bg-base" contentContainerClassName="grow">
         {isEmpty ? (
           <View className="flex-1 items-center justify-center py-8">
@@ -303,8 +360,11 @@ export function AsideShoppingCart({
       <Divider />
 
       <View className="w-full bg-card p-3">
-        <Button disabled className="h-12 w-full" textClassName="text-base">
-          Estabelecimento fechado
+        {error ? <AppText className="mb-2 text-destructive">{error}</AppText> : null}
+        <Button onPress={handleCreateOrder} disabled={isSubmitting || isEmpty || (!!session && (!deliveryType || session.role === "ADMIN"))} className="h-12 w-full" textClassName="text-base">
+          {!session ? "Entre com sua conta" : session.role === "ADMIN" ? "Administrador não realiza pedidos" :
+            isSubmitting ? "Enviando pedido..." : !deliveryType ? "Escolha como receber" :
+            `Finalizar pedido • ${priceFormatter.format(total)}`}
         </Button>
       </View>
 

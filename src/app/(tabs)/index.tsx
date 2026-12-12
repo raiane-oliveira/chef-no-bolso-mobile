@@ -3,7 +3,8 @@ import { ProductGrid } from "@/entities/product/ui/product-grid";
 import { AsideShoppingCart } from "@/features/add-to-cart/ui/aside-shopping-cart";
 import { useCategories } from "@/features/get-categories/model/get-categories";
 import { CategorySelect } from "@/features/get-categories/ui/category-select";
-import type { Category, Product } from "@/shared/api/types";
+import type { Category } from "@/shared/api/types";
+import { useProducts } from "@/features/get-products/model/get-products";
 import { AppText } from "@/shared/ui/app-text";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -15,24 +16,10 @@ import { ChefHat, Gift, MapPin, Search } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
-const LOREM_SHORT =
-  "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.";
-const LOREM_LONG = `${LOREM_SHORT} Lorem ipsum dolor sit amet, consectetur adipiscing elit. Praesent at vestibulum nisi, et luctus sapien. Praesent nec turpis tortor. Sed eget dapibus felis, in pharetra ex. Nunc sed neque vitae nibh porta ornare vel vel justo.`;
-
-function mockProducts(count: number, size: number, long = false): Product[] {
-  return Array.from({ length: count }).map((_, i) => ({
-    id: `product-${i}`,
-    name: `Produto ${i + 1}`,
-    description: long ? LOREM_LONG : LOREM_SHORT,
-    price: (i + 1) * 10,
-    imageUrl: `https://picsum.photos/${size}/${size}?random=${i + 1}`,
-  }));
-}
-
 const PAGE_WRAP = "w-full md:mx-auto md:max-w-7xl md:px-4";
 
 export default function HomeScreen() {
-  const { data: categoriesData, isLoading: isCategoriesLoading } =
+  const { data: categoriesData, isLoading: isCategoriesLoading, error: categoriesError, refetch: refetchCategories } =
     useCategories();
   const categories: Category[] = categoriesData?.categories || [];
 
@@ -40,6 +27,12 @@ export default function HomeScreen() {
   const [search, setSearch] = useState("");
   const [infoOpen, setInfoOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const isFiltering = !!categoryId || !!search.trim();
+  const featured = useProducts({ featured: true, limit: 3 }, !isFiltering);
+  const bestSellers = useProducts({ bestSellers: true, limit: 6 }, !isFiltering);
+  const catalog = useProducts({ search: search.trim(), category: categoryId ?? undefined, limit: 100 });
+  const products = catalog.data?.products ?? [];
+  const catalogError = catalog.error || categoriesError || (!isFiltering && (featured.error || bestSellers.error));
 
   return (
     <View className="flex-1 bg-base">
@@ -189,6 +182,16 @@ export default function HomeScreen() {
                 </Pressable>
               </View>
 
+              {catalogError && (
+                <View className="gap-2 px-3">
+                  <AppText className="text-destructive">{catalogError.message}</AppText>
+                  <Button variant="outline" onPress={() => {
+                    void catalog.refetch(); void refetchCategories();
+                    if (!isFiltering) { void featured.refetch(); void bestSellers.refetch(); }
+                  }}>Tentar novamente</Button>
+                </View>
+              )}
+              {!isFiltering && <>
               <View className="gap-5">
                 <AppText
                   weight="semibold"
@@ -201,7 +204,7 @@ export default function HomeScreen() {
                   showsHorizontalScrollIndicator={false}
                   contentContainerClassName="gap-4 py-2 px-3 md:flex-grow md:px-0"
                 >
-                  {mockProducts(3, 400).map((product) => (
+                  {(featured.data?.products ?? []).map((product) => (
                     <View key={product.id} className="w-[270px] md:flex-1">
                       <ProductCard product={product} />
                     </View>
@@ -224,28 +227,31 @@ export default function HomeScreen() {
                   </AppText>
                 </View>
                 <ProductGrid
-                  items={mockProducts(6, 400, true)}
+                  items={bestSellers.data?.products ?? []}
                   renderItem={(product) => (
                     <ProductCard orientation="horizontal" product={product} />
                   )}
                 />
               </View>
 
-              {/* Dindins Gourmets */}
+              </>}
+              {/* Catálogo persistido no MongoDB */}
               <View className="gap-5 px-3 md:px-0">
                 <View className="gap-2">
                   <AppText
                     weight="semibold"
                     className="text-2xl text-foreground"
                   >
-                    Dindins Gourmets
+                    {isFiltering ? "Resultados da busca" : "Cardápio"}
                   </AppText>
                   <AppText weight="light" className="text-muted-foreground">
                     Nossa variedade de sabores irresistíveis!
                   </AppText>
                 </View>
+                {catalog.isLoading ? <AppText>Carregando produtos...</AppText> :
+                  !catalog.error && products.length === 0 ? <AppText>Nenhum produto encontrado.</AppText> : null}
                 <ProductGrid
-                  items={mockProducts(9, 200, true)}
+                  items={products}
                   renderItem={(product) => (
                     <ProductCard orientation="horizontal" product={product} />
                   )}

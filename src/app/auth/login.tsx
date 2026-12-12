@@ -2,12 +2,18 @@ import { useAuthContext } from "@/features/auth/model/authentication-context";
 import { SignInCard } from "@/features/auth/ui/sign-in-card";
 import { AppText } from "@/shared/ui/app-text";
 import { Screen } from "@/shared/ui/screen";
-import { Redirect } from "expo-router";
+import { useRouter } from "expo-router";
+import { useEffect } from "react";
 
 export default function LoginScreen() {
   const { session } = useAuthContext();
+  const router = useRouter();
 
-  if (session) return <Redirect href="/" />;
+  useEffect(() => {
+    if (session) router.replace("/");
+  }, [session, router]);
+
+  if (session) return null;
 
   return (
     <Screen safeTop={false} className="items-center h-full">

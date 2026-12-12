@@ -1,16 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
-
-const API_URL = process.env.VITE_API_URL || 'http://localhost:3333'
-
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/shared/api/client";
+import type { Category } from "@/shared/api/types";
 export function useCategories() {
   return useQuery({
-    queryKey: ['categories'],
-    queryFn: async () => {
-      const response  = await fetch(`${API_URL}/categories`)
-      if (!response.ok) {
-        throw new Error('Failed to fetch categories')
-      }
-      return response.json()
-    },
-  })
+    queryKey: ["categories"],
+    queryFn: ({ signal }) => apiRequest<{ categories: Category[] }>("/categories", { signal }),
+  });
 }

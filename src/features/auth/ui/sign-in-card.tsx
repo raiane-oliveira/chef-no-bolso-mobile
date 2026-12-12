@@ -1,6 +1,5 @@
-import { API_URL } from "@/shared/config/env";
-import { cn } from "@/shared/lib/utils";
-import { Button } from "@/shared/ui/button";
+import { apiRequest } from "@/shared/api/client";
+import type { Role } from "@/shared/lib/shared-types";
 import {
   Card,
   CardContent,
@@ -11,7 +10,7 @@ import {
 } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { Link, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, TextInputInstance, View } from "react-native";
 import { useAuthContext } from "../model/authentication-context";
@@ -28,8 +27,6 @@ export function SignInCard() {
   const [error, setError] = useState("");
 
   async function handleSubmit() {
-    console.log("[LOGIN] 1 - Iniciando");
-
     if (isPending) return;
 
     setError("");
@@ -44,41 +41,21 @@ export function SignInCard() {
     setIsPending(true);
 
     try {
-      console.log("[LOGIN] 2 - Antes do fetch");
-
-      const response = await fetch(`${API_URL}/auth/login`, {
+      const data = await apiRequest<{ token: string; user: { role: Role } }>("/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: trimmedEmail, password }),
       });
-
-      console.log("[LOGIN] 3 - Resposta recebida");
-
-      const data = await response.json();
-
-      console.log("[LOGIN] 4 - JSON recebido");
-
-      if (!response.ok) {
-        console.log("[LOGIN] 5 - Resposta HTTP com erro");
-        setError(data?.message || "Email ou senha inválidos.");
-        return;
-      }
-
-      console.log("[LOGIN] 6 - Antes do handleLogin");
 
       await handleLogin({
         accessToken: data.token,
         role: data.user.role,
       });
 
-      console.log("[LOGIN] 7 - Antes do router.replace");
-
       router.replace("/");
     } catch (err) {
-      console.error("[LOGIN] ERRO:", err);
-      setError("Não foi possível conectar ao servidor.");
+      setError(err instanceof Error ? err.message : "Não foi possível entrar.");
     } finally {
-      console.log("[LOGIN] 8 - Finalizando");
       setIsPending(false);
     }
   }
@@ -109,11 +86,9 @@ export function SignInCard() {
           <View className="gap-2">
             <View className="flex-row items-center">
               <Label>Senha</Label>
-              <Pressable accessibilityRole="link" className="ml-auto">
-                <AppText className="text-sm text-foreground underline">
-                  Esqueceu sua senha?
-                </AppText>
-              </Pressable>
+              <AppText className="ml-auto text-sm text-foreground underline">
+                Esqueceu sua senha?
+              </AppText>
             </View>
             <Input
               ref={passwordRef}
@@ -132,24 +107,35 @@ export function SignInCard() {
       </CardContent>
 
       <CardFooter className="flex-col gap-2">
-        <Button
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: isPending }}
           disabled={isPending}
           onPress={handleSubmit}
-          className={cn("w-full", isPending && "animate-pulse")}
-          textClassName="uppercase"
+          style={{
+            width: "100%",
+            height: 52,
+            borderRadius: 8,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: isPending ? "#5b4032" : "#36190d",
+            opacity: isPending ? 0.7 : 1,
+          }}
         >
-          {isPending ? "Entrando..." : "Entrar"}
-        </Button>
+          <AppText className="text-sm font-medium uppercase text-primary-foreground">
+            {isPending ? "Entrando..." : "Entrar"}
+          </AppText>
+        </Pressable>
 
-        <Link href="/auth/register" asChild>
-          <Button
-            variant="link"
-            className="w-full"
-            textClassName="no-underline"
-          >
+        <Pressable
+          accessibilityRole="button"
+          style={{ width: "100%", alignItems: "center", paddingVertical: 8 }}
+          onPress={() => router.push("/auth/register")}
+        >
+          <AppText className="text-sm text-primary">
             Ainda não tem uma conta? Cadastre-se
-          </Button>
-        </Link>
+          </AppText>
+        </Pressable>
       </CardFooter>
     </Card>
   );

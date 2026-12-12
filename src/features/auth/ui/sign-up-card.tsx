@@ -1,4 +1,4 @@
-import { API_URL } from "@/shared/config/env";
+import { apiRequest } from "@/shared/api/client";
 import { formatPhone, validatePhone } from "@/shared/lib/formatters";
 import { cn } from "@/shared/lib/utils";
 import { AppText } from "@/shared/ui/app-text";
@@ -13,7 +13,7 @@ import {
 } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { Link, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { TextInputInstance, View } from "react-native";
 
@@ -60,6 +60,10 @@ export function SignUpCard() {
       return;
     }
 
+    if (password.length < 6) {
+      setError("A senha deve ter pelo menos 6 caracteres.");
+      return;
+    }
     if (password !== passwordConfirmation) {
       setError("As senhas precisam ser iguais.");
       return;
@@ -68,7 +72,7 @@ export function SignUpCard() {
     setIsPending(true);
 
     try {
-      const response = await fetch(`${API_URL}/auth/register/customer`, {
+      await apiRequest("/auth/register/customer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -79,15 +83,9 @@ export function SignUpCard() {
         }),
       });
 
-      if (!response.ok) {
-        const data = await response.json().catch(() => null);
-        setError(data?.message || "Não foi possível criar sua conta.");
-        return;
-      }
-
       router.replace("/auth/login");
-    } catch {
-      setError("Não foi possível conectar ao servidor.");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Não foi possível criar sua conta.");
     } finally {
       setIsPending(false);
     }
@@ -193,15 +191,14 @@ export function SignUpCard() {
           {isPending ? "Enviando..." : "Enviar"}
         </Button>
 
-        <Link href="/auth/login" asChild>
-          <Button
-            variant="link"
-            className="w-full"
-            textClassName="no-underline"
-          >
-            Já possui uma conta? Faça login
-          </Button>
-        </Link>
+        <Button
+          variant="link"
+          className="w-full"
+          textClassName="no-underline"
+          onPress={() => router.replace("/auth/login")}
+        >
+          Já possui uma conta? Faça login
+        </Button>
       </CardFooter>
     </Card>
   );

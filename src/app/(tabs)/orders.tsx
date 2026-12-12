@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { AppText } from "@/shared/ui/app-text";
+import { Button } from "@/shared/ui/button";
 
 export default function OrdersScreen() {
   const { session } = useAuthContext();
@@ -17,8 +18,8 @@ export default function OrdersScreen() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["orders"],
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["orders", session?.accessToken],
     queryFn: async () => {
       const response = await fetch(`${API_URL}/orders`, {
         headers: { Authorization: `Bearer ${session?.accessToken}` },
@@ -27,9 +28,10 @@ export default function OrdersScreen() {
       return response.json();
     },
     enabled: !!session,
+    refetchInterval: 15000,
   });
 
-  const orders: Order[] = data?.orders || [];
+  const orders = useMemo<Order[]>(() => data?.orders ?? [], [data]);
   const filteredOrders = useMemo(
     () => filterByDateRange(orders, startDate, endDate),
     [orders, startDate, endDate],
@@ -58,7 +60,10 @@ export default function OrdersScreen() {
             onClear={clearFilters}
           />
 
-          {isLoading ? (
+          {error ? (
+            <View className="gap-2"><AppText>Não foi possível carregar os pedidos.</AppText>
+              <Button onPress={() => void refetch()}>Tentar novamente</Button></View>
+          ) : isLoading ? (
             <AppText className="py-10 text-center text-foreground">
               Carregando pedidos...
             </AppText>
